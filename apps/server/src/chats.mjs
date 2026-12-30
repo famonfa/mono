@@ -135,11 +135,16 @@ export function saveUpload({ name, type, data }) {
 const T3_MODELS = path.join(HOME, ".t3", "caches", "claudeAgent.json");
 const EFFORTS = ["low", "medium", "high", "xhigh", "max", "ultracode"];
 
+/** Models the Agent SDK supports that the T3 cache may not list yet. Each borrows the efforts of `like`. Listed first, so the newest is the default. */
+const NEWER_MODELS = [{ id: "claude-opus-5-6", name: "Claude Opus 5.6", like: "claude-opus-5-5" }];
+const FALLBACK_EFFORTS = ["low", "medium", "high", "xhigh", "max"].map((id) => ({ id, label: id, isDefault: id === "medium" }));
+
 /** Same model list T3 Code shows for this account, with each model's effort levels. */
 export function listModels() {
+  let models;
   try {
     const cache = JSON.parse(fs.readFileSync(T3_MODELS, "utf8"));
-    return cache.models.map((m) => {
+    models = cache.models.map((m) => {
       const effort = m.capabilities?.optionDescriptors?.find((d) => d.id === "effort");
       return {
         id: m.slug,
@@ -148,8 +153,14 @@ export function listModels() {
       };
     });
   } catch {
-    return [{ id: "claude-opus-5-5", name: "Claude Opus 5.5", efforts: ["low", "medium", "high", "xhigh", "max"].map((id) => ({ id, label: id, isDefault: id === "medium" })) }];
+    models = [{ id: "claude-opus-5-5", name: "Claude Opus 5.5", efforts: FALLBACK_EFFORTS }];
   }
+  const missing = NEWER_MODELS.filter((n) => !models.some((m) => m.id === n.id)).map(({ id, name, like }) => ({
+    id,
+    name,
+    efforts: models.find((m) => m.id === like)?.efforts ?? FALLBACK_EFFORTS,
+  }));
+  return [...missing, ...models];
 }
 
 const effortOptions = (effort) =>
